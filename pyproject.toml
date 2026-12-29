@@ -6,10 +6,17 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.13"
 dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
     "fastapi>=0.170",
     "pydantic-settings>=2.16",
+    "pydantic[email]>=2.14.4",
+    "sqlalchemy[asyncio]>=2.1",
     "uvicorn>=0.30",
 ]
+
+[project.scripts]
+faultline = "faultline.cli:main"
 
 [dependency-groups]
 dev = [
@@ -28,12 +35,14 @@ build-backend = "hatchling.build"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
+pythonpath = ["tests"]
 filterwarnings = ["error"]
 
 [tool.pyright]
 include = ["src", "tests"]
 venvPath = "."
 venv = ".venv"
+extraPaths = ["tests"]
 typeCheckingMode = "standard"
 reportDeprecated = "error"
 
@@ -43,5 +52,3 @@ line-length = 100
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "ASYNC"]
 
-[tool.ruff.lint.flake8-bugbear]
-extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Header"]
