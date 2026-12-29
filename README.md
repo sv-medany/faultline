@@ -20,6 +20,22 @@ Faultline is under construction. This table shows what exists today.
 | 4. Connect the dots | Service and incident graph in Neo4j | Planned |
 | 5. Investigate | LangGraph agent with saved state and human approval | Planned |
 
+## Run it
+
+You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [uv](https://docs.astral.sh/uv/getting-started/installation/).
+
+```
+docker compose up --detach --wait
+uv sync
+uv run uvicorn faultline.main:create_app --factory --reload
+```
+
+Open http://localhost:8000/docs for the API and http://localhost:15672 for RabbitMQ (user and password: `faultline`).
+
+The first command starts PostgreSQL, RabbitMQ and the object store. Add `--profile search` for Qdrant and Redis, `--profile graph` for Neo4j, or `--profile all` for everything: `docker compose --profile all up --detach --wait`.
+
+Run the tests with `uv run pytest`.
+
 ## Architecture
 
 ![Faultline architecture](docs/architecture.png)
