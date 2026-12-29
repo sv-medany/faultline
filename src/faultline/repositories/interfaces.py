@@ -3,6 +3,8 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from uuid import UUID
 
+from faultline.models.document import Document
+from faultline.models.events import DomainEvent
 from faultline.models.tenant import Caller, Member, Tenant
 
 
@@ -34,11 +36,23 @@ class MemberRepositoryInterface(ABC):
         """Returns False when there is no active member with this ID."""
 
 
+class DocumentRepositoryInterface(ABC):
+    @abstractmethod
+    async def add(self, document: Document) -> None: ...
+
+
+class OutboxRepositoryInterface(ABC):
+    @abstractmethod
+    async def add(self, event: DomainEvent) -> None: ...
+
+
 @dataclass(frozen=True)
 class UnitOfWork:
     """Repositories that share one transaction."""
 
     members: MemberRepositoryInterface
+    documents: DocumentRepositoryInterface
+    outbox: OutboxRepositoryInterface
 
 
 class UnitOfWorkFactoryInterface(ABC):

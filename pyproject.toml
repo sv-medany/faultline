@@ -6,11 +6,13 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.13"
 dependencies = [
+    "aiobotocore>=3.11.0",
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
     "fastapi>=0.170",
     "pydantic-settings>=2.16",
     "pydantic[email]>=2.14.4",
+    "python-multipart>=0.0.37",
     "sqlalchemy[asyncio]>=2.1",
     "uvicorn>=0.30",
 ]
@@ -25,6 +27,7 @@ dev = [
     "pytest>=9.0",
     "pytest-asyncio>=1.0",
     "ruff>=0.12",
+    "types-aiobotocore[s3]>=3.10.0",
 ]
 
 [build-system]
