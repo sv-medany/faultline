@@ -8,6 +8,7 @@ from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
 from faultline.extraction.text_extractor import UnreadableFile
+from faultline.models.document import FailureReason
 
 MEMORY_LIMIT_BYTES = 2 * 1024**3
 
@@ -24,12 +25,12 @@ def read_pdf(content: bytes) -> str:
     try:
         reader = PdfReader(io.BytesIO(content))
         if reader.is_encrypted and not reader.decrypt(""):
-            raise UnreadableFile("This PDF needs a password")
+            raise UnreadableFile(FailureReason.NEEDS_PASSWORD)
         text = "\n\n".join(page.extract_text() for page in reader.pages)
     except PyPdfError as error:
-        raise UnreadableFile("This PDF is damaged") from error
+        raise UnreadableFile(FailureReason.DAMAGED) from error
     if not text.strip():
-        raise UnreadableFile("This PDF has no text in it. It may be a scan.")
+        raise UnreadableFile(FailureReason.NO_TEXT_IN_PDF)
     return text
 
 
@@ -37,11 +38,11 @@ def read_text(content: bytes) -> str:
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError as error:
-        raise UnreadableFile("This type of file is not supported") from error
+        raise UnreadableFile(FailureReason.NOT_SUPPORTED) from error
     if "\0" in text:
-        raise UnreadableFile("This type of file is not supported")
+        raise UnreadableFile(FailureReason.NOT_SUPPORTED)
     if not text.strip():
-        raise UnreadableFile("This file has no text in it")
+        raise UnreadableFile(FailureReason.NO_TEXT)
     return text
 
 
@@ -53,7 +54,7 @@ def main() -> None:
         text = read_pdf(content) if content.startswith(b"%PDF-") else read_text(content)
         answer = {"text": text}
     except UnreadableFile as error:
-        answer = {"problem": str(error)}
+        answer = {"problem": error.reason}
     sys.stdout.write(json.dumps(answer))
 
 

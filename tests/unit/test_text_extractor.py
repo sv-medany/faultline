@@ -6,6 +6,7 @@ from support.pdf_files import empty_pdf, locked_pdf, pdf_with
 
 from faultline.extraction.process_text_extractor import ProcessTextExtractor
 from faultline.extraction.text_extractor import ExtractionCrashed, UnreadableFile
+from faultline.models.document import FailureReason
 
 
 @pytest.fixture
@@ -24,18 +25,20 @@ async def test_a_text_file_comes_back_as_it_is(extractor):
 
 
 @pytest.mark.parametrize(
-    ("content", "problem"),
+    ("content", "reason"),
     [
-        (locked_pdf("1234"), "needs a password"),
-        (b"%PDF-1.4 this is not really a PDF", "damaged"),
-        (empty_pdf(), "may be a scan"),
-        (b"\x89PNG\r\n\x1a\n\x00\x00", "not supported"),
-        (b"  \n ", "no text"),
+        (locked_pdf("1234"), FailureReason.NEEDS_PASSWORD),
+        (b"%PDF-1.4 this is not really a PDF", FailureReason.DAMAGED),
+        (empty_pdf(), FailureReason.NO_TEXT_IN_PDF),
+        (b"\x89PNG\r\n\x1a\n\x00\x00", FailureReason.NOT_SUPPORTED),
+        (b"  \n ", FailureReason.NO_TEXT),
     ],
 )
-async def test_a_file_that_nobody_can_read_says_why(extractor, content, problem):
-    with pytest.raises(UnreadableFile, match=problem):
+async def test_a_file_that_nobody_can_read_says_why(extractor, content, reason):
+    with pytest.raises(UnreadableFile) as error:
         await extractor.extract(content)
+
+    assert error.value.reason is reason
 
 
 async def test_a_reader_that_never_finishes_is_stopped():

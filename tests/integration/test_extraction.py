@@ -7,6 +7,7 @@ from support.scripted_extractor import ScriptedExtractor
 
 from faultline.core.settings import Settings
 from faultline.extraction.text_extractor import UnreadableFile
+from faultline.models.document import FailureReason
 from faultline.models.events import DocumentUploaded
 from faultline.repositories.database import open_pool
 from faultline.repositories.outbox_repository import OutboxRepository
@@ -88,7 +89,7 @@ async def test_a_repeated_event_does_no_work(service, uploaded, extractor, extra
 async def test_an_unreadable_file_fails_with_a_reason(
     service, uploaded, store, extractor, show, extracted_events
 ):
-    extractor.problem = UnreadableFile("This PDF needs a password")
+    extractor.problem = UnreadableFile(FailureReason.NEEDS_PASSWORD)
 
     await service.extract(uploaded)
 
@@ -100,7 +101,7 @@ async def test_an_unreadable_file_fails_with_a_reason(
 
 
 async def test_a_failed_document_is_not_tried_again(service, uploaded, extractor):
-    extractor.problem = UnreadableFile("This PDF needs a password")
+    extractor.problem = UnreadableFile(FailureReason.NEEDS_PASSWORD)
 
     await service.extract(uploaded)
     await service.extract(uploaded)
@@ -160,7 +161,7 @@ async def test_two_workers_at_the_same_moment_tell_the_next_one_once(
 
 
 async def test_giving_up_tells_the_company(service, uploaded, show):
-    await service.give_up(uploaded)
+    await service.give_up(uploaded, FailureReason.UNKNOWN)
 
     document = await show()
     assert document["status"] == "failed"

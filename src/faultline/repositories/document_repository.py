@@ -1,6 +1,6 @@
 from uuid import UUID
 
-from faultline.models.document import Document, DocumentStatus
+from faultline.models.document import Document, DocumentStatus, FailureReason
 from faultline.repositories.database import Connection
 from faultline.repositories.interfaces import DocumentRepositoryInterface
 
@@ -34,10 +34,19 @@ class DocumentRepository(DocumentRepositoryInterface):
         )
         if row is None:
             return None
-        return Document(**{**row, "status": DocumentStatus(row["status"])})
+        reason = row["failure_reason"]
+        return Document(
+            id=row["id"],
+            tenant_id=row["tenant_id"],
+            filename=row["filename"],
+            content_type=row["content_type"],
+            object_key=row["object_key"],
+            status=DocumentStatus(row["status"]),
+            failure_reason=FailureReason(reason) if reason else None,
+        )
 
     async def finish_extraction(
-        self, document_id: UUID, status: DocumentStatus, failure_reason: str | None = None
+        self, document_id: UUID, status: DocumentStatus, failure_reason: FailureReason | None = None
     ) -> bool:
         # If two workers finish at the same moment, the second waits here and then changes nothing.
         finished = await self.connection.fetchval(

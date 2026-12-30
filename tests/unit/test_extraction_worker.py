@@ -4,6 +4,7 @@ import pytest
 from support.memory_message import MemoryMessage
 
 from faultline.extraction.text_extractor import ExtractionCrashed
+from faultline.models.document import FailureReason
 from faultline.models.events import DocumentUploaded
 from faultline.services.extraction_service import ExtractionService
 from faultline.services.extraction_worker import ExtractionWorker
@@ -21,8 +22,8 @@ class ScriptedService(ExtractionService):
         if self.errors:
             raise self.errors.pop(0)
 
-    async def give_up(self, event: DocumentUploaded) -> None:
-        self.calls.append("give_up")
+    async def give_up(self, event: DocumentUploaded, reason: FailureReason) -> None:
+        self.calls.append(f"give_up: {reason.name}")
 
 
 @pytest.fixture
@@ -76,7 +77,7 @@ async def test_during_an_outage_it_waits_longer_each_time(worker_for, event, mes
 
     assert pauses == [1, 2, 4, 8, 16, 30, 30]
     assert message.answers == ["ack"]
-    assert "give_up" not in service.calls
+    assert set(service.calls) == {"extract"}
 
 
 async def test_after_three_crashes_it_gives_up(worker_for, event, message, pauses):
@@ -84,7 +85,7 @@ async def test_after_three_crashes_it_gives_up(worker_for, event, message, pause
 
     await worker_for(service).handle(event, message)
 
-    assert service.calls == ["extract", "extract", "extract", "give_up"]
+    assert service.calls == ["extract", "extract", "extract", "give_up: UNKNOWN"]
     assert message.answers == ["dead_letter"]
     assert pauses == [1, 2]
 

@@ -3,6 +3,7 @@ import logging
 from collections.abc import AsyncIterator, Awaitable, Callable
 
 from faultline.messaging.incoming_message import IncomingMessage
+from faultline.models.document import FailureReason
 from faultline.models.events import DocumentUploaded
 from faultline.services.extraction_service import ExtractionService
 
@@ -42,4 +43,26 @@ class ExtractionWorker:
 
     async def handle(self, event: DocumentUploaded, message: IncomingMessage) -> None:
         """Keep going until the message is acknowledged or dead-lettered."""
-        raise NotImplementedError
+        pause = self.first_pause_seconds
+        crashes = 0
+        while True:
+            try:
+                await self.service.extract(event)
+            except self.outages as error:
+                logger.warning("The service is down: %s", error)
+            except Exception as error:
+                logger.exception("The service crashed: %s", error)
+                crashes += 1
+                if crashes >= self.max_attempts:
+                    logger.error(
+                        "Giving up on document %s after %d crashes", event.document_id, crashes
+                    )
+                    await self.service.give_up(event, FailureReason.UNKNOWN)
+                    await message.dead_letter()
+                    return
+            else:
+                await message.ack()
+                return
+
+            await self.sleep(pause)
+            pause = min(pause * 2, self.longest_pause_seconds)

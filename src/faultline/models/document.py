@@ -9,6 +9,17 @@ class DocumentStatus(StrEnum):
     FAILED = "failed"
 
 
+class FailureReason(StrEnum):
+    """Shown to whoever uploaded the file."""
+
+    NEEDS_PASSWORD = "This PDF needs a password"
+    DAMAGED = "This PDF is damaged"
+    NO_TEXT_IN_PDF = "This PDF has no text in it. It may be a scan."
+    NO_TEXT = "This file has no text in it"
+    NOT_SUPPORTED = "This type of file is not supported"
+    UNKNOWN = "We could not read this file"
+
+
 @dataclass(frozen=True)
 class NewUpload:
     tenant_id: UUID
@@ -25,8 +36,7 @@ class Document:
     content_type: str
     object_key: str
     status: DocumentStatus = DocumentStatus.PENDING
-    # Shown to whoever uploaded the file.
-    failure_reason: str | None = None
+    failure_reason: FailureReason | None = None
 
     @property
     def text_key(self) -> str:

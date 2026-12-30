@@ -2,7 +2,7 @@ from uuid import UUID
 
 from pydantic import BaseModel
 
-from faultline.models.document import DocumentStatus
+from faultline.models.document import DocumentStatus, FailureReason
 
 
 class UploadResponse(BaseModel):
@@ -14,4 +14,4 @@ class DocumentResponse(BaseModel):
     id: UUID
     filename: str
     status: DocumentStatus
-    failure_reason: str | None
+    failure_reason: FailureReason | None

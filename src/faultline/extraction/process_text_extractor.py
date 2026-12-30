@@ -6,6 +6,7 @@ from asyncio.subprocess import DEVNULL, PIPE
 from collections.abc import Sequence
 
 from faultline.extraction.text_extractor import ExtractionCrashed, TextExtractor, UnreadableFile
+from faultline.models.document import FailureReason
 
 CHILD = (sys.executable, "-m", "faultline.extraction.child")
 # The child reads files from strangers, so it gets none of our addresses and passwords.
@@ -38,5 +39,5 @@ class ProcessTextExtractor(TextExtractor):
             raise ExtractionCrashed(f"The reader stopped with code {process.returncode}")
         answer = json.loads(output)
         if "problem" in answer:
-            raise UnreadableFile(answer["problem"])
+            raise UnreadableFile(FailureReason(answer["problem"]))
         return answer["text"]
