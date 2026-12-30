@@ -73,8 +73,11 @@ class UnitOfWorkFactoryInterface(ABC):
 
 class UnsentEventRepositoryInterface(ABC):
     @abstractmethod
-    async def claim(self, limit: int) -> list[StoredEvent]:
-        """Take unsent events, one per company in turns, that no other relay is holding."""
+    async def claim(self, limit: int, max_in_progress: int) -> list[StoredEvent]:
+        """Take unsent events, one per company in turns, that no other relay is holding.
+
+        A company never gets more than max_in_progress uploads that are sent but not finished.
+        """
 
     @abstractmethod
     async def mark_published(self, event_ids: Sequence[int]) -> None: ...

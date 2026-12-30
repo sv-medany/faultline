@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import asyncpg
 import pytest
 from support.memory_event_publisher import MemoryEventPublisher
@@ -10,6 +12,8 @@ from faultline.repositories.unsent_event_repository import (
     UnsentEventRepository,
 )
 from faultline.services.relay_service import RelayService
+
+NO_LIMIT = 1000
 
 
 @pytest.fixture
@@ -83,7 +87,7 @@ async def test_claim_returns_the_whole_event(transactions, company, add_events):
     [event_id] = await add_events(company, 1)
 
     async with transactions.start() as events:
-        [event] = await events.claim(10)
+        [event] = await events.claim(10, NO_LIMIT)
 
     assert event.id == event_id
     assert event.tenant_id == company.tenant.id
@@ -97,7 +101,7 @@ async def test_claim_takes_turns_between_companies(transactions, new_company, ad
     small_first, small_second = await add_events(small, 2)
 
     async with transactions.start() as events:
-        claimed = [event.id for event in await events.claim(5)]
+        claimed = [event.id for event in await events.claim(5, NO_LIMIT)]
 
     assert claimed == [first, small_first, second, small_second, third]
 
@@ -110,15 +114,15 @@ async def test_claim_skips_events_that_are_sent_or_set_aside(
     await owner_pool.execute("UPDATE outbox_events SET failed_at = now() WHERE id = $1", failed)
 
     async with transactions.start() as events:
-        assert [event.id for event in await events.claim(10)] == [waiting]
+        assert [event.id for event in await events.claim(10, NO_LIMIT)] == [waiting]
 
 
 async def test_two_relays_never_hold_the_same_event(transactions, company, add_events):
     ids = await add_events(company, 6)
 
     async with transactions.start() as first, transactions.start() as second:
-        held_by_first = [event.id for event in await first.claim(3)]
-        held_by_second = [event.id for event in await second.claim(3)]
+        held_by_first = [event.id for event in await first.claim(3, NO_LIMIT)]
+        held_by_second = [event.id for event in await second.claim(3, NO_LIMIT)]
 
     assert held_by_first == ids[:3]
     assert held_by_second == ids[3:]
@@ -129,11 +133,11 @@ async def test_events_of_a_crashed_relay_are_free_again(transactions, company, a
 
     with pytest.raises(RuntimeError, match="crash"):
         async with transactions.start() as events:
-            await events.claim(10)
+            await events.claim(10, NO_LIMIT)
             raise RuntimeError("crash")
 
     async with transactions.start() as events:
-        assert [event.id for event in await events.claim(10)] == ids
+        assert [event.id for event in await events.claim(10, NO_LIMIT)] == ids
 
 
 # Part 2: publish_batch
@@ -230,6 +234,8 @@ async def test_a_crash_before_marking_sends_the_events_again(
     "statement",
     [
         "SELECT * FROM documents",
+        "SELECT tenant_id FROM documents",
+        "UPDATE documents SET status = 'extracted'",
         "SELECT * FROM members",
         "SELECT * FROM tenants",
         "UPDATE outbox_events SET payload = '{}'",
@@ -239,3 +245,126 @@ async def test_a_crash_before_marking_sends_the_events_again(
 async def test_the_relay_login_reaches_nothing_but_the_outbox(relay_pool, statement):
     with pytest.raises(asyncpg.InsufficientPrivilegeError, match="permission denied"):
         await relay_pool.execute(statement)
+
+
+# The limit per company
+
+
+@pytest.fixture
+def add_documents(owner_pool):
+    """Documents with their upload events, either waiting in the outbox or already sent."""
+
+    async def add(company, count: int, sent: bool = False, status: str = "pending") -> list[int]:
+        event_ids = []
+        for number in range(count):
+            document_id = uuid4()
+            await owner_pool.execute(
+                """
+                INSERT INTO documents
+                    (id, tenant_id, filename, content_type, object_key, status)
+                VALUES ($1, $2, 'a.md', 'text/markdown', $3, $4)
+                """,
+                document_id,
+                company.tenant.id,
+                f"{company.tenant.id}/{document_id}",
+                status,
+            )
+            event_ids.append(
+                await owner_pool.fetchval(
+                    """
+                    INSERT INTO outbox_events (tenant_id, event_type, payload, published_at)
+                    VALUES ($1, 'document.uploaded', $2, CASE WHEN $3 THEN now() END)
+                    RETURNING id
+                    """,
+                    company.tenant.id,
+                    {"document_id": str(document_id), "number": number},
+                    sent,
+                )
+            )
+        return event_ids
+
+    return add
+
+
+@pytest.fixture
+def claimed(transactions):
+    async def read(limit: int, max_in_progress: int) -> list[int]:
+        async with transactions.start() as events:
+            return [event.id for event in await events.claim(limit, max_in_progress)]
+
+    return read
+
+
+async def test_waiting_documents_are_not_in_progress_yet(company, add_documents, claimed):
+    waiting = await add_documents(company, 30)
+
+    assert await claimed(50, 20) == waiting[:20]
+
+
+async def test_a_company_only_gets_the_places_that_are_left(company, add_documents, claimed):
+    await add_documents(company, 18, sent=True)
+    waiting = await add_documents(company, 10)
+
+    assert await claimed(50, 20) == waiting[:2]
+
+
+async def test_a_company_at_its_limit_has_to_wait(company, add_documents, claimed):
+    await add_documents(company, 20, sent=True)
+    await add_documents(company, 10)
+
+    assert await claimed(50, 20) == []
+
+
+@pytest.mark.parametrize("status", ["extracted", "failed"])
+async def test_a_finished_document_makes_room(company, add_documents, claimed, status):
+    await add_documents(company, 20, sent=True, status=status)
+    waiting = await add_documents(company, 3)
+
+    assert await claimed(50, 20) == waiting
+
+
+async def test_one_company_at_its_limit_does_not_hold_up_another(
+    new_company, add_documents, claimed
+):
+    big, small = await new_company(), await new_company()
+    await add_documents(big, 20, sent=True)
+    await add_documents(big, 100)
+    waiting = await add_documents(small, 3)
+
+    assert await claimed(50, 20) == waiting
+
+
+async def test_companies_still_take_turns_below_the_limit(new_company, add_documents, claimed):
+    big, small = await new_company(), await new_company()
+    first, second, third, *rest = await add_documents(big, 100)
+    small_first, small_second = await add_documents(small, 2)
+
+    assert await claimed(50, 3) == [first, small_first, second, small_second, third]
+
+
+async def test_later_steps_are_never_held_back(company, add_documents, claimed, owner_pool):
+    # If this waited too, nothing could finish, and the company would be stuck forever.
+    await add_documents(company, 20, sent=True)
+    await add_documents(company, 5)
+    extracted = await owner_pool.fetchval(
+        """
+        INSERT INTO outbox_events (tenant_id, event_type, payload)
+        VALUES ($1, 'document.extracted', '{}')
+        RETURNING id
+        """,
+        company.tenant.id,
+    )
+
+    assert await claimed(50, 20) == [extracted]
+
+
+async def test_an_event_that_was_set_aside_takes_no_place(
+    company, add_documents, claimed, owner_pool
+):
+    broken = await add_documents(company, 20)
+    await owner_pool.execute(
+        "UPDATE outbox_events SET failed_at = now() WHERE id = ANY($1::bigint[])", broken
+    )
+    waiting = await add_documents(company, 3)
+
+    assert await claimed(50, 20) == waiting

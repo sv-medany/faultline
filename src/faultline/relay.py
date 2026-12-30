@@ -16,7 +16,10 @@ async def run() -> None:
         open_pool(settings.relay_database_url, limits) as pool,
         open_event_publisher(settings.rabbitmq_url) as publisher,
     ):
-        await RelayService(RelayTransactionFactory(pool), publisher).run()
+        service = RelayService(
+            RelayTransactionFactory(pool), publisher, max_in_progress=settings.max_in_progress
+        )
+        await service.run()
 
 
 def main() -> None:

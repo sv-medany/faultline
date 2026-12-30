@@ -23,7 +23,7 @@ An upload saves a document and an event in one transaction. Something then has t
 - An event can arrive more than once. Its ID stays the same, and every worker must recognise it.
 - Publishing can start up to a second after the upload. Processing takes far longer than that.
 - Events can overtake each other. A worker has to check the document's current state in the database.
-- Round robin only orders what is still in the outbox. Limiting how many documents a company has in progress comes with the workers.
+- Round robin only orders what is still in the outbox. See decision 4 for what is already on its way.
 
 ## Considered: Debezium
 

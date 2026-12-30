@@ -19,6 +19,9 @@ class Settings(BaseSettings):
     worker_database_url: str = (
         "postgresql://faultline_worker:faultline_worker@127.0.0.1:5432/faultline"
     )
+    # Uploads per company that are sent but not finished. Enough to keep the workers busy, and
+    # low enough that nobody waits long behind another company. More workers need a higher limit.
+    max_in_progress: int = 20
     rabbitmq_url: str = "amqp://faultline:faultline@127.0.0.1:5672/"
     # In the cloud, set these three to "none": AWS then supplies the address and a role's keys.
     s3_endpoint: str | None = "http://127.0.0.1:8333"
