@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import ClassVar
+from typing import Any, ClassVar
 from uuid import UUID
 
 
@@ -28,3 +28,20 @@ class DocumentUploaded(DomainEvent):
             "tenant_id": str(self.tenant_id),
             "object_key": self.object_key,
         }
+
+
+@dataclass(frozen=True)
+class StoredEvent:
+    """An event as the relay reads it back from the outbox."""
+
+    id: int
+    tenant_id: UUID
+    event_type: str
+    payload: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class BatchResult:
+    sent: int = 0
+    refused: int = 0
+    broker_unavailable: bool = False

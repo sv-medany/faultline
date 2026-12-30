@@ -11,6 +11,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql://faultline_app:faultline_app@127.0.0.1:5432/faultline"
     # Only for migrations and the command line. The API never uses it.
     owner_database_url: str = "postgresql://faultline:faultline@127.0.0.1:5432/faultline"
+    # The relay can reach the outbox and nothing else.
+    relay_database_url: str = (
+        "postgresql://faultline_relay:faultline_relay@127.0.0.1:5432/faultline"
+    )
+    rabbitmq_url: str = "amqp://faultline:faultline@127.0.0.1:5672/"
     # In the cloud, set these three to "none": AWS then supplies the address and a role's keys.
     s3_endpoint: str | None = "http://127.0.0.1:8333"
     s3_access_key: str | None = "faultline"

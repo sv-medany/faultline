@@ -10,6 +10,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-faultline}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-faultline}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:-faultline_app}
+      RELAY_DB_PASSWORD: ${RELAY_DB_PASSWORD:-faultline_relay}
     ports: ["127.0.0.1:5432:5432"]
     volumes:
       - postgres:/var/lib/postgresql

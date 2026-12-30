@@ -28,7 +28,7 @@ You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [
 docker compose up --detach --wait
 uv sync
 uv run alembic upgrade head
-uv run faultline create-company "Acme"
+uv run python -m faultline create-company "Acme"
 uv run uvicorn faultline.main:create_app --factory --reload
 ```
 
@@ -36,7 +36,13 @@ uv run uvicorn faultline.main:create_app --factory --reload
 
 The first command starts PostgreSQL, RabbitMQ and the object store. Add `--profile search` for Qdrant and Redis, `--profile graph` for Neo4j, or `--profile all` for everything: `docker compose --profile all up --detach --wait`.
 
-Run the tests with `uv run pytest`.
+In a second terminal, start the relay, which hands uploaded documents to RabbitMQ:
+
+```
+uv run python -m faultline.relay
+```
+
+Run the tests with `uv run pytest`. They need PostgreSQL and RabbitMQ, and use a database of their own.
 
 ## Who can get in
 
@@ -44,7 +50,7 @@ Every request needs a key: `Authorization: Bearer flt_...`. Only `/health` and t
 
 | Key | Who holds it | What it allows | Who can revoke it |
 |---|---|---|---|
-| Company API key, one per company | The company's admin | Everything in that company, including adding engineers by email | Whoever runs Faultline: `faultline revoke-key` or `faultline replace-key` |
+| Company API key, one per company | The company's admin | Everything in that company, including adding engineers by email | Whoever runs Faultline: `python -m faultline revoke-key` or `replace-key` |
 | Personal access key | One engineer | The company's data, but not its members | The company's admin: `DELETE /api/v1/organization/members/{id}` |
 
 - A key is 256 random bits from the operating system's secure generator.
@@ -94,7 +100,9 @@ Follow an upload, `POST /api/v1/documents`, from top to bottom:
 | | `models/tables.py` | Every table, column and index. `migrations/versions/` creates them, and `alembic check` compares the two. |
 | Storage | `storage/object_store.py`, `storage/s3.py` | Where the file goes, split the same way |
 
-Classes that belong together share a file, and unrelated ones do not. `core/` holds the settings, and `main.py` connects the layers. Services only know the interfaces, so PostgreSQL or S3 can be replaced without touching them.
+Classes that belong together share a file, and unrelated ones do not. The relay is a second program, started from `relay.py`. It uses the same layers: `services/relay_service.py` decides what to send, `repositories/unsent_event_repository.py` reads the outbox, and `messaging/` talks to RabbitMQ.
+
+`core/` holds the settings, and `main.py` connects the layers. Services only know the interfaces, so PostgreSQL or S3 can be replaced without touching them.
 
 **Versions.** Every API route lives under `/api/v1`. A breaking change gets its own `v2` folders in `controllers` and `schemas`, so existing clients keep working. `/health` has no version because it is for the machine, not for clients.
 
@@ -107,6 +115,8 @@ Faultline runs locally, but nothing in the code depends on that. The app reads e
 | Local | In the cloud | What changes |
 |---|---|---|
 | PostgreSQL container | A managed PostgreSQL, such as RDS or Cloud SQL | Two database URLs. Create the `faultline_app` role once, as `docker/postgres/01-app-role.sh` does. |
+| RabbitMQ container | A managed RabbitMQ, such as Amazon MQ | `RABBITMQ_URL` |
+| RabbitMQ | Another broker | One new class that implements `EventPublisher`, connected in `relay.py` |
 | Access keys | A login service, such as Cognito or Entra ID | One new class that implements `Authenticator`, connected in `main.py` |
 | SeaweedFS | Amazon S3 | `S3_ENDPOINT`, `S3_ACCESS_KEY` and `S3_SECRET_KEY` become `none`, so the app uses the machine's own role. Set `S3_REGION` and `S3_BUCKET`, and `S3_CREATE_BUCKET=false`. |
 | SeaweedFS | Any other S3-compatible store | The endpoint and its keys |
