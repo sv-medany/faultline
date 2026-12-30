@@ -17,6 +17,16 @@ class MemberNotFound(RequestRefused):
         super().__init__("No such member")
 
 
+class EmptyFile(RequestRefused):
+    def __init__(self) -> None:
+        super().__init__("The file is empty")
+
+
+class FileTooBig(RequestRefused):
+    def __init__(self, max_bytes: int) -> None:
+        super().__init__(f"The file is bigger than {max_bytes} bytes")
+
+
 class TenantNotFound(RequestRefused):
     def __init__(self) -> None:
         super().__init__("No such company")

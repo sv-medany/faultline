@@ -70,6 +70,48 @@ This is the target design.
 2. The results are merged and reranked, and the best evidence goes to a local model.
 3. The answer cites its sources, or says that the evidence is not there.
 
+## How the code is organized
+
+A request passes through the layers in one direction:
+
+```
+middleware  ->  controller  ->  service  ->  repository  ->  model
+```
+
+Follow an upload, `POST /api/v1/documents`, from top to bottom:
+
+| Layer | File in `src/faultline` | Job |
+|---|---|---|
+| Middleware | `middleware/auth.py` | Finds the caller and their company from the key, or answers 401 |
+| Controller | `controllers/v1/document_controller.py` | Reads the request and calls the service |
+| Schema | `schemas/v1/document_schemas.py` | The JSON that the client gets back |
+| Service | `services/document_service.py` | Decides what happens, and in what order |
+| Repository | `repositories/interfaces.py` | What the service may ask the database to do, for every repository |
+| | `repositories/document_repository.py` | How it is done in PostgreSQL. Each repository has its own file. |
+| Model | `models/errors.py` | The rules a request can break. `middleware/error_handlers.py` turns them into HTTP codes. |
+| | `models/document.py` | The document and its upload, as plain data classes |
+| | `models/events.py` | The events that start the processing |
+| | `models/tables.py` | The database tables |
+| Storage | `storage/object_store.py`, `storage/s3.py` | Where the file goes, split the same way |
+
+Classes that belong together share a file, and unrelated ones do not. `core/` holds the settings, and `main.py` connects the layers. Services only know the interfaces, so PostgreSQL or S3 can be replaced without touching them.
+
+**Versions.** Every API route lives under `/api/v1`. A breaking change gets its own `v2` folders in `controllers` and `schemas`, so existing clients keep working. `/health` has no version because it is for the machine, not for clients.
+
+## Moving to the cloud
+
+Faultline runs locally, but nothing in the code depends on that. The app reads every address and password from `FAULTLINE_` environment variables.
+
+| Local | In the cloud | What changes |
+|---|---|---|
+| PostgreSQL container | A managed PostgreSQL, such as RDS or Cloud SQL | Two database URLs. Create the `faultline_app` role once, as `docker/postgres/01-app-role.sh` does. |
+| Access keys | A login service, such as Cognito or Entra ID | One new class that implements `Authenticator`, connected in `main.py` |
+| SeaweedFS | Amazon S3 | `S3_ENDPOINT`, `S3_ACCESS_KEY` and `S3_SECRET_KEY` become `none`, so the app uses the machine's own role. Set `S3_REGION` and `S3_BUCKET`, and `S3_CREATE_BUCKET=false`. |
+| SeaweedFS | Any other S3-compatible store | The endpoint and its keys |
+| SeaweedFS | A store without the S3 API, such as Azure Blob Storage | One new class that implements `ObjectStore`, connected in `main.py` |
+
+Every variable in the table starts with `FAULTLINE_`. Each new part of the system follows the same rule: an interface first, then one class per provider.
+
 ## Why each part is here
 
 | Part | Job |

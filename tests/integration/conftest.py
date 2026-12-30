@@ -1,18 +1,24 @@
 from contextlib import AsyncExitStack
+from uuid import UUID
 
 import pytest
 from httpx import ASGITransport, AsyncClient
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
 from support.company import Company
+from support.memory_object_store import MemoryObjectStore
+from support.saved_rows import SavedRows
 
 from faultline.core.app_services import AppServices
 from faultline.core.settings import Settings
 from faultline.main import create_app
+from faultline.models.tables import DocumentTable, OutboxEventTable
 from faultline.repositories.caller_repository import CallerRepository
 from faultline.repositories.tenant_repository import TenantRepository
 from faultline.repositories.unit_of_work import UnitOfWorkFactory
 from faultline.services.auth_service import AccessKeyAuthenticator
+from faultline.services.document_service import DocumentService
 from faultline.services.member_service import MemberService
 from faultline.services.tenant_service import TenantService
 
@@ -43,10 +49,17 @@ def tenants(owner_sessions):
 
 
 @pytest.fixture
-def services(sessions):
+def store():
+    return MemoryObjectStore()
+
+
+@pytest.fixture
+def services(sessions, store):
+    unit_of_work = UnitOfWorkFactory(sessions)
     return AppServices(
         authenticator=AccessKeyAuthenticator(CallerRepository(sessions)),
-        members=MemberService(UnitOfWorkFactory(sessions)),
+        members=MemberService(unit_of_work),
+        documents=DocumentService(store, unit_of_work, max_upload_bytes=1024),
     )
 
 
@@ -78,3 +91,18 @@ def new_company(tenants, client_with):
 @pytest.fixture
 async def company(new_company):
     return await new_company()
+
+
+@pytest.fixture
+def saved_rows(owner_sessions):
+    async def read(tenant_id: UUID) -> SavedRows:
+        async with owner_sessions() as session:
+            documents = await session.scalars(
+                select(DocumentTable).where(DocumentTable.tenant_id == tenant_id)
+            )
+            events = await session.scalars(
+                select(OutboxEventTable).where(OutboxEventTable.tenant_id == tenant_id)
+            )
+            return SavedRows(list(documents), list(events))
+
+    return read

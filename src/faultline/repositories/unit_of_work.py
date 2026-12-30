@@ -5,8 +5,10 @@ from uuid import UUID
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from faultline.repositories.document_repository import DocumentRepository
 from faultline.repositories.interfaces import UnitOfWork, UnitOfWorkFactoryInterface
 from faultline.repositories.member_repository import MemberRepository
+from faultline.repositories.outbox_repository import OutboxRepository
 
 
 @asynccontextmanager
@@ -30,4 +32,8 @@ class UnitOfWorkFactory(UnitOfWorkFactoryInterface):
     @asynccontextmanager
     async def for_tenant(self, tenant_id: UUID) -> AsyncGenerator[UnitOfWork]:
         async with tenant_transaction(self.sessions, tenant_id) as session:
-            yield UnitOfWork(members=MemberRepository(session))
+            yield UnitOfWork(
+                members=MemberRepository(session),
+                documents=DocumentRepository(session),
+                outbox=OutboxRepository(session),
+            )
