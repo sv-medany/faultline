@@ -1,3 +1,7 @@
+# Every table, column and index in one place, to read and to check.
+# Queries never use this file: they are plain SQL in repositories/.
+# After a migration, change it here too. "alembic check" fails when a column or an index is
+# missing. It does not compare index conditions, security rules or permissions.
 from datetime import datetime
 from typing import Any
 from uuid import UUID

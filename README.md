@@ -87,16 +87,18 @@ Follow an upload, `POST /api/v1/documents`, from top to bottom:
 | Schema | `schemas/v1/document_schemas.py` | The JSON that the client gets back |
 | Service | `services/document_service.py` | Decides what happens, and in what order |
 | Repository | `repositories/interfaces.py` | What the service may ask the database to do, for every repository |
-| | `repositories/document_repository.py` | How it is done in PostgreSQL. Each repository has its own file. |
+| | `repositories/document_repository.py` | The SQL that does it. Each repository has its own file. |
 | Model | `models/errors.py` | The rules a request can break. `middleware/error_handlers.py` turns them into HTTP codes. |
 | | `models/document.py` | The document and its upload, as plain data classes |
 | | `models/events.py` | The events that start the processing |
-| | `models/tables.py` | The database tables |
+| | `models/tables.py` | Every table, column and index. `migrations/versions/` creates them, and `alembic check` compares the two. |
 | Storage | `storage/object_store.py`, `storage/s3.py` | Where the file goes, split the same way |
 
 Classes that belong together share a file, and unrelated ones do not. `core/` holds the settings, and `main.py` connects the layers. Services only know the interfaces, so PostgreSQL or S3 can be replaced without touching them.
 
 **Versions.** Every API route lives under `/api/v1`. A breaking change gets its own `v2` folders in `controllers` and `schemas`, so existing clients keep working. `/health` has no version because it is for the machine, not for clients.
+
+The reasons behind the design are in [docs/decisions](docs/decisions).
 
 ## Moving to the cloud
 

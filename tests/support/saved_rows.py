@@ -1,9 +1,8 @@
 from dataclasses import dataclass
-
-from faultline.models.tables import DocumentTable, OutboxEventTable
+from types import SimpleNamespace
 
 
 @dataclass(frozen=True)
 class SavedRows:
-    documents: list[DocumentTable]
-    events: list[OutboxEventTable]
+    documents: list[SimpleNamespace]
+    events: list[SimpleNamespace]

@@ -8,9 +8,9 @@ class Settings(BaseSettings):
         env_prefix="FAULTLINE_", env_file=".env", env_parse_none_str="none", extra="ignore"
     )
 
-    database_url: str = "postgresql+asyncpg://faultline_app:faultline_app@127.0.0.1:5432/faultline"
+    database_url: str = "postgresql://faultline_app:faultline_app@127.0.0.1:5432/faultline"
     # Only for migrations and the command line. The API never uses it.
-    owner_database_url: str = "postgresql+asyncpg://faultline:faultline@127.0.0.1:5432/faultline"
+    owner_database_url: str = "postgresql://faultline:faultline@127.0.0.1:5432/faultline"
     # In the cloud, set these three to "none": AWS then supplies the address and a role's keys.
     s3_endpoint: str | None = "http://127.0.0.1:8333"
     s3_access_key: str | None = "faultline"

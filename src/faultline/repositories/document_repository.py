@@ -1,23 +1,22 @@
-from sqlalchemy.ext.asyncio import AsyncSession
-
 from faultline.models.document import Document
-from faultline.models.tables import DocumentTable
+from faultline.repositories.database import Connection
 from faultline.repositories.interfaces import DocumentRepositoryInterface
 
 
 class DocumentRepository(DocumentRepositoryInterface):
-    def __init__(self, session: AsyncSession) -> None:
-        self.session = session
+    def __init__(self, connection: Connection) -> None:
+        self.connection = connection
 
     async def add(self, document: Document) -> None:
-        self.session.add(
-            DocumentTable(
-                id=document.id,
-                tenant_id=document.tenant_id,
-                filename=document.filename,
-                content_type=document.content_type,
-                object_key=document.object_key,
-                status=document.status.value,
-            )
+        await self.connection.execute(
+            """
+            INSERT INTO documents (id, tenant_id, filename, content_type, object_key, status)
+            VALUES ($1, $2, $3, $4, $5, $6)
+            """,
+            document.id,
+            document.tenant_id,
+            document.filename,
+            document.content_type,
+            document.object_key,
+            document.status,
         )
-        await self.session.flush()

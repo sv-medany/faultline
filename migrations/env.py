@@ -1,7 +1,7 @@
 import asyncio
 
 from alembic import context
-from sqlalchemy import Connection
+from sqlalchemy import Connection, make_url
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from faultline.core.settings import Settings
@@ -15,7 +15,9 @@ def run(connection: Connection) -> None:
 
 
 async def main() -> None:
-    engine = create_async_engine(Settings().owner_database_url)
+    # Alembic works through SQLAlchemy, so it needs the driver in the address.
+    url = make_url(Settings().owner_database_url).set(drivername="postgresql+asyncpg")
+    engine = create_async_engine(url)
     async with engine.connect() as connection:
         await connection.run_sync(run)
     await engine.dispose()

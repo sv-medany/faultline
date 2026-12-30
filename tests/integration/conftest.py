@@ -1,11 +1,9 @@
 from contextlib import AsyncExitStack
+from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.pool import NullPool
 from support.company import Company
 from support.memory_object_store import MemoryObjectStore
 from support.saved_rows import SavedRows
@@ -13,8 +11,8 @@ from support.saved_rows import SavedRows
 from faultline.core.app_services import AppServices
 from faultline.core.settings import Settings
 from faultline.main import create_app
-from faultline.models.tables import DocumentTable, OutboxEventTable
 from faultline.repositories.caller_repository import CallerRepository
+from faultline.repositories.database import open_pool
 from faultline.repositories.tenant_repository import TenantRepository
 from faultline.repositories.unit_of_work import UnitOfWorkFactory
 from faultline.services.auth_service import AccessKeyAuthenticator
@@ -24,28 +22,21 @@ from faultline.services.tenant_service import TenantService
 
 
 @pytest.fixture
-async def app_engine():
-    engine = create_async_engine(Settings().database_url, poolclass=NullPool)
-    yield engine
-    await engine.dispose()
+async def pool():
+    async with open_pool(Settings().database_url) as pool:
+        yield pool
 
 
 @pytest.fixture
-def sessions(app_engine):
-    return async_sessionmaker(app_engine, expire_on_commit=False)
-
-
-@pytest.fixture
-async def owner_sessions():
+async def owner_pool():
     """Skips row-level security, so it cannot hide a mistake from a test."""
-    engine = create_async_engine(Settings().owner_database_url, poolclass=NullPool)
-    yield async_sessionmaker(engine, expire_on_commit=False)
-    await engine.dispose()
+    async with open_pool(Settings().owner_database_url) as pool:
+        yield pool
 
 
 @pytest.fixture
-def tenants(owner_sessions):
-    return TenantService(TenantRepository(owner_sessions))
+def tenants(owner_pool):
+    return TenantService(TenantRepository(owner_pool))
 
 
 @pytest.fixture
@@ -54,10 +45,10 @@ def store():
 
 
 @pytest.fixture
-def services(sessions, store):
-    unit_of_work = UnitOfWorkFactory(sessions)
+def services(pool, store):
+    unit_of_work = UnitOfWorkFactory(pool)
     return AppServices(
-        authenticator=AccessKeyAuthenticator(CallerRepository(sessions)),
+        authenticator=AccessKeyAuthenticator(CallerRepository(pool)),
         members=MemberService(unit_of_work),
         documents=DocumentService(store, unit_of_work, max_upload_bytes=1024),
     )
@@ -94,15 +85,17 @@ async def company(new_company):
 
 
 @pytest.fixture
-def saved_rows(owner_sessions):
+def saved_rows(owner_pool):
     async def read(tenant_id: UUID) -> SavedRows:
-        async with owner_sessions() as session:
-            documents = await session.scalars(
-                select(DocumentTable).where(DocumentTable.tenant_id == tenant_id)
-            )
-            events = await session.scalars(
-                select(OutboxEventTable).where(OutboxEventTable.tenant_id == tenant_id)
-            )
-            return SavedRows(list(documents), list(events))
+        documents = await owner_pool.fetch(
+            "SELECT * FROM documents WHERE tenant_id = $1", tenant_id
+        )
+        events = await owner_pool.fetch(
+            "SELECT * FROM outbox_events WHERE tenant_id = $1", tenant_id
+        )
+        return SavedRows(
+            documents=[SimpleNamespace(**row) for row in documents],
+            events=[SimpleNamespace(**row) for row in events],
+        )
 
     return read
