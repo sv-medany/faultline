@@ -1,0 +1,95 @@
+# Ports open on 127.0.0.1 only, so nothing here is reachable from the network.
+# Start only what you need: the core services always run, "search" and "graph" are opt-in.
+name: faultline
+
+services:
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: faultline
+      POSTGRES_USER: ${POSTGRES_USER:-faultline}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-faultline}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:-faultline_app}
+    ports: ["127.0.0.1:5432:5432"]
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./docker/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # Over TCP on purpose: the first-start setup server only listens on the socket.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d faultline"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-faultline}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-faultline}
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+    volumes: ["rabbitmq:/var/lib/rabbitmq"]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 5s
+      timeout: 10s
+      retries: 20
+
+  object-store:
+    image: chrislusf/seaweedfs:4.59
+    command: ["server", "-s3", "-ip.bind=0.0.0.0"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-faultline}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-faultline-secret}
+    ports: ["127.0.0.1:8333:8333"]
+    volumes: ["object-store:/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8
+    profiles: ["search", "all"]
+    command: ["redis-server", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-lru"]
+    ports: ["127.0.0.1:6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  qdrant:
+    image: qdrant/qdrant:v1.21.0
+    profiles: ["search", "all"]
+    ports: ["127.0.0.1:6333:6333"]
+    volumes: ["qdrant:/qdrant/storage"]
+    healthcheck:
+      # The image has no curl or wget.
+      test: ["CMD", "bash", "-c", ": > /dev/tcp/127.0.0.1/6333"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  neo4j:
+    image: neo4j:5.26-community
+    profiles: ["graph", "all"]
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-faultline-graph}
+      NEO4J_server_memory_heap_max__size: 512m
+      NEO4J_server_memory_pagecache_size: 256m
+    ports: ["127.0.0.1:7474:7474", "127.0.0.1:7687:7687"]
+    volumes: ["neo4j:/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:7474"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  postgres:
+  rabbitmq:
+  object-store:
+  qdrant:
+  neo4j:
