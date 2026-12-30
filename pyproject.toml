@@ -38,14 +38,14 @@ build-backend = "hatchling.build"
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
-pythonpath = ["tests"]
+pythonpath = ["tests", "scripts"]
 filterwarnings = ["error"]
 
 [tool.pyright]
-include = ["src", "tests"]
+include = ["src", "tests", "scripts"]
 venvPath = "."
 venv = ".venv"
-extraPaths = ["tests"]
+extraPaths = ["tests", "scripts"]
 typeCheckingMode = "standard"
 reportDeprecated = "error"
 

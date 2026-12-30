@@ -91,7 +91,7 @@ Follow an upload, `POST /api/v1/documents`, from top to bottom:
 | Model | `models/errors.py` | The rules a request can break. `middleware/error_handlers.py` turns them into HTTP codes. |
 | | `models/document.py` | The document and its upload, as plain data classes |
 | | `models/events.py` | The events that start the processing |
-| Tables | `migrations/versions/` | The database tables, in plain SQL |
+| Tables | [`docs/schema.sql`](docs/schema.sql) | Every table, index and permission as it is now. Generated from `migrations/versions/`. |
 | Storage | `storage/object_store.py`, `storage/s3.py` | Where the file goes, split the same way |
 
 Classes that belong together share a file, and unrelated ones do not. `core/` holds the settings, and `main.py` connects the layers. Services only know the interfaces, so PostgreSQL or S3 can be replaced without touching them.
