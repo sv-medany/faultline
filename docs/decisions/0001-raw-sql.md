@@ -22,6 +22,6 @@ Security was not the reason. SQLAlchemy also sends values separately from the qu
 ## What this costs
 
 - A typo in a column name shows up when the tests run, not in the editor. Every query needs a test.
-- A new column is written twice: in a migration, and in `models/tables.py`. That file documents the tables and is never used for queries. `alembic check` fails when the two differ.
+- A new column is written twice: in a migration, and in `models/tables.py`. That file documents the tables and is never used for queries. `alembic check` fails when a column or an index is missing from either, but it does not compare index conditions, security rules or permissions.
 
 Alembic brings SQLAlchemy with it. Only `migrations/` and `models/tables.py` use it.
