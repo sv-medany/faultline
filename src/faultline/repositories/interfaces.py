@@ -1,10 +1,11 @@
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from uuid import UUID
 
 from faultline.models.document import Document
-from faultline.models.events import DomainEvent
+from faultline.models.events import DomainEvent, StoredEvent
 from faultline.models.tenant import Caller, Member, Tenant
 
 
@@ -59,3 +60,22 @@ class UnitOfWorkFactoryInterface(ABC):
     @abstractmethod
     def for_tenant(self, tenant_id: UUID) -> AbstractAsyncContextManager[UnitOfWork]:
         """Commits when the block ends, and rolls back if it raises."""
+
+
+class UnsentEventRepositoryInterface(ABC):
+    @abstractmethod
+    async def claim(self, limit: int) -> list[StoredEvent]:
+        """Take unsent events, one per company in turns, that no other relay is holding."""
+
+    @abstractmethod
+    async def mark_published(self, event_ids: Sequence[int]) -> None: ...
+
+    @abstractmethod
+    async def record_refusal(self, event_id: int, max_attempts: int) -> None:
+        """Counts the attempt, and sets the event aside when it was the last one."""
+
+
+class RelayTransactionFactoryInterface(ABC):
+    @abstractmethod
+    def start(self) -> AbstractAsyncContextManager[UnsentEventRepositoryInterface]:
+        """Holds the claimed events until the block ends."""

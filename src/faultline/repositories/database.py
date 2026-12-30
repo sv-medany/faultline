@@ -18,9 +18,16 @@ async def prepare_connection(connection: Connection) -> None:
 
 
 @asynccontextmanager
-async def open_pool(url: str) -> AsyncGenerator[asyncpg.Pool]:
+async def open_pool(
+    url: str, server_settings: dict[str, str] | None = None
+) -> AsyncGenerator[asyncpg.Pool]:
     async with asyncpg.create_pool(
-        url, min_size=1, max_size=10, command_timeout=30, init=prepare_connection
+        url,
+        min_size=1,
+        max_size=10,
+        command_timeout=30,
+        init=prepare_connection,
+        server_settings=server_settings,
     ) as pool:
         yield pool
 

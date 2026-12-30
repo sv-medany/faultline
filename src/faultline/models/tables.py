@@ -66,7 +66,7 @@ class OutboxEventTable(Base):
             "ix_outbox_events_unsent",
             "tenant_id",
             "id",
-            postgresql_where=text("published_at IS NULL"),
+            postgresql_where=text("published_at IS NULL AND failed_at IS NULL"),
         ),
     )
 
@@ -76,3 +76,6 @@ class OutboxEventTable(Base):
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(server_default=text("0"))
+    # Set after too many refusals. Clear it to let the relay try again.
+    failed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
