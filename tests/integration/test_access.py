@@ -1,10 +1,8 @@
 from uuid import uuid4
 
 import pytest
-from sqlalchemy import select
 
 from faultline.models.errors import TenantNotFound
-from faultline.models.tables import MemberTable, TenantTable
 from faultline.services.access_keys import new_access_key
 
 ORGANIZATION = "/api/v1/organization"
@@ -134,17 +132,16 @@ async def test_revoking_an_unknown_company_is_an_error(tenants):
         await tenants.revoke_key(uuid4())
 
 
-async def test_only_hashes_are_stored(company, owner_sessions):
+async def test_only_hashes_are_stored(company, owner_pool):
     added = await add(company)
 
-    async with owner_sessions() as session:
-        tenant = await session.get_one(TenantTable, company.tenant.id)
-        member = await session.scalar(
-            select(MemberTable).where(MemberTable.tenant_id == company.tenant.id)
-        )
-    assert len(tenant.api_key_hash) == len(member.access_key_hash) == 64
-    assert company.api_key not in str(vars(tenant))
-    assert added["access_key"] not in str(vars(member))
+    tenant = await owner_pool.fetchrow("SELECT * FROM tenants WHERE id = $1", company.tenant.id)
+    member = await owner_pool.fetchrow(
+        "SELECT * FROM members WHERE tenant_id = $1", company.tenant.id
+    )
+    assert len(tenant["api_key_hash"]) == len(member["access_key_hash"]) == 64
+    assert company.api_key not in str(dict(tenant))
+    assert added["access_key"] not in str(dict(member))
 
 
 async def test_the_response_with_a_key_is_never_cached(company):

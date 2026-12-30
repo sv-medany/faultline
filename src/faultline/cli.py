@@ -2,10 +2,9 @@ import argparse
 import asyncio
 from uuid import UUID
 
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-
 from faultline.core.settings import Settings
 from faultline.models.errors import RequestRefused
+from faultline.repositories.database import open_pool
 from faultline.repositories.tenant_repository import TenantRepository
 from faultline.services.tenant_service import TenantService
 
@@ -24,9 +23,8 @@ def read_arguments() -> argparse.Namespace:
 
 
 async def run(arguments: argparse.Namespace) -> None:
-    engine = create_async_engine(Settings().owner_database_url)
-    service = TenantService(TenantRepository(async_sessionmaker(engine)))
-    try:
+    async with open_pool(Settings().owner_database_url) as pool:
+        service = TenantService(TenantRepository(pool))
         match arguments.command:
             case "create-company":
                 tenant, key = await service.create(arguments.name)
@@ -38,8 +36,6 @@ async def run(arguments: argparse.Namespace) -> None:
             case "revoke-key":
                 await service.revoke_key(arguments.company_id)
                 print("The company's API key no longer works.")
-    finally:
-        await engine.dispose()
 
 
 def main() -> None:

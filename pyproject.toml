@@ -53,5 +53,6 @@ reportDeprecated = "error"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "ASYNC"]
+# S608 refuses SQL that is put together from strings.
+select = ["E", "F", "I", "B", "UP", "ASYNC", "S608"]
 

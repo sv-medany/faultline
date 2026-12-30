@@ -1,7 +1,8 @@
 from uuid import UUID
 
 import pytest
-from sqlalchemy import event
+
+from faultline.repositories.outbox_repository import OutboxRepository
 
 RUNBOOK = b"# Payment gateway\nIf saved cards fail, check the token vault."
 
@@ -48,12 +49,12 @@ async def test_the_document_and_its_event_are_saved_together(company, saved_rows
 
 
 async def test_no_document_is_left_behind_when_the_event_cannot_be_saved(
-    company, app_engine, saved_rows
+    company, saved_rows, monkeypatch
 ):
-    @event.listens_for(app_engine.sync_engine, "before_cursor_execute")
-    def fail_on_outbox(conn, cursor, statement, parameters, context, executemany):
-        if "INSERT INTO outbox_events" in statement:
-            raise ConnectionError("The database went away")
+    async def fail(*arguments):
+        raise ConnectionError("The database went away")
+
+    monkeypatch.setattr(OutboxRepository, "add", fail)
 
     with pytest.raises(ConnectionError, match="The database went away"):
         await upload(company)
