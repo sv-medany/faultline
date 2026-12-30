@@ -1,7 +1,7 @@
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from faultline.models.document import Document, DocumentStatus, NewUpload
-from faultline.models.errors import EmptyFile, FileTooBig
+from faultline.models.errors import DocumentNotFound, EmptyFile, FileTooBig
 from faultline.models.events import DocumentUploaded
 from faultline.repositories.interfaces import UnitOfWorkFactoryInterface
 from faultline.storage.object_store import ObjectStore
@@ -37,6 +37,13 @@ class DocumentService:
                 )
             )
         return doc
+
+    async def find(self, tenant_id: UUID, document_id: UUID) -> Document:
+        async with self.unit_of_work.for_tenant(tenant_id) as uow:
+            document = await uow.documents.find(document_id)
+        if document is None:
+            raise DocumentNotFound
+        return document
 
     def check_upload(self, upload: NewUpload) -> None:
         if not upload.content:

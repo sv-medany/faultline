@@ -4,7 +4,7 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from uuid import UUID
 
-from faultline.models.document import Document
+from faultline.models.document import Document, DocumentStatus
 from faultline.models.events import DomainEvent, StoredEvent
 from faultline.models.tenant import Caller, Member, Tenant
 
@@ -40,6 +40,15 @@ class MemberRepositoryInterface(ABC):
 class DocumentRepositoryInterface(ABC):
     @abstractmethod
     async def add(self, document: Document) -> None: ...
+
+    @abstractmethod
+    async def find(self, document_id: UUID) -> Document | None: ...
+
+    @abstractmethod
+    async def finish_extraction(
+        self, document_id: UUID, status: DocumentStatus, failure_reason: str | None = None
+    ) -> bool:
+        """Returns False when the document was not pending, so someone else finished it first."""
 
 
 class OutboxRepositoryInterface(ABC):

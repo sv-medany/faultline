@@ -36,11 +36,14 @@ uv run uvicorn faultline.main:create_app --factory --reload
 
 The first command starts PostgreSQL, RabbitMQ and the object store. Add `--profile search` for Qdrant and Redis, `--profile graph` for Neo4j, or `--profile all` for everything: `docker compose --profile all up --detach --wait`.
 
-In a second terminal, start the relay, which hands uploaded documents to RabbitMQ:
+In two more terminals, start the relay, which hands events to RabbitMQ, and a worker, which reads the files:
 
 ```
 uv run python -m faultline.relay
+uv run python -m faultline.extraction_worker
 ```
+
+Start as many workers as you like. `GET /api/v1/documents/{id}` shows how far a document is, and why it failed.
 
 Run the tests with `uv run pytest`. They need PostgreSQL and RabbitMQ, and use a database of their own.
 
@@ -101,6 +104,8 @@ Follow an upload, `POST /api/v1/documents`, from top to bottom:
 | Storage | `storage/object_store.py`, `storage/s3.py` | Where the file goes, split the same way |
 
 Classes that belong together share a file, and unrelated ones do not. The relay is a second program, started from `relay.py`. It uses the same layers: `services/relay_service.py` decides what to send, `repositories/unsent_event_repository.py` reads the outbox, and `messaging/` talks to RabbitMQ.
+
+The extraction worker is a third, started from `extraction_worker.py`. `services/extraction_service.py` turns one file into text, `services/extraction_worker.py` decides what a failure means, and `extraction/` reads the file in a process of its own.
 
 `core/` holds the settings, and `main.py` connects the layers. Services only know the interfaces, so PostgreSQL or S3 can be replaced without touching them.
 

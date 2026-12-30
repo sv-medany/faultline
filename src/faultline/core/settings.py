@@ -15,6 +15,10 @@ class Settings(BaseSettings):
     relay_database_url: str = (
         "postgresql://faultline_relay:faultline_relay@127.0.0.1:5432/faultline"
     )
+    # The workers can move documents along, one company at a time.
+    worker_database_url: str = (
+        "postgresql://faultline_worker:faultline_worker@127.0.0.1:5432/faultline"
+    )
     rabbitmq_url: str = "amqp://faultline:faultline@127.0.0.1:5672/"
     # In the cloud, set these three to "none": AWS then supplies the address and a role's keys.
     s3_endpoint: str | None = "http://127.0.0.1:8333"

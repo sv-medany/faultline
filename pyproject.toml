@@ -13,6 +13,7 @@ dependencies = [
     "fastapi>=0.170",
     "pydantic-settings>=2.16",
     "pydantic[email]>=2.14.4",
+    "pypdf[crypto]>=7.4.2",
     "python-multipart>=0.0.37",
     "sqlalchemy[asyncio]>=2.1",
     "uvicorn>=0.30",
