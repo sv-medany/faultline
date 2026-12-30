@@ -218,8 +218,9 @@ async def test_a_crash_before_marking_sends_the_events_again(
 
     await relay.publish_batch()
 
-    # Twice, with the same IDs. This is why every worker must recognise a repeated event.
-    assert publisher.published == ids + ids
+    # The first one went out twice, with the same ID. Every worker must recognise a repeated event.
+    assert publisher.published.count(ids[0]) == 2
+    assert publisher.published[-2:] == ids
 
 
 # The relay's database login

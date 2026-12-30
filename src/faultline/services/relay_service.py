@@ -1,7 +1,7 @@
 import asyncio
 import logging
 
-from faultline.messaging.event_publisher import EventPublisher
+from faultline.messaging.event_publisher import BrokerUnavailable, EventPublisher, EventRefused
 from faultline.models.events import BatchResult
 from faultline.repositories.interfaces import RelayTransactionFactoryInterface
 
@@ -23,7 +23,24 @@ class RelayService:
 
     async def publish_batch(self) -> BatchResult:
         """Send one fair batch, and record what happened to each event."""
-        raise NotImplementedError
+        async with self.transactions.start() as repo:
+            events = await repo.claim(self.batch_size)
+            if not events:
+                return BatchResult(sent=0, refused=0, broker_unavailable=False)
+            sent = 0
+            refused = 0
+            for event in events:
+                try:
+                    await self.publisher.publish(event)
+                except BrokerUnavailable:
+                    return BatchResult(sent, refused, broker_unavailable=True)
+                except EventRefused:
+                    refused += 1
+                    await repo.record_refusal(event.id, self.max_attempts)
+                else:
+                    sent += 1
+                    await repo.mark_published([event.id])
+            return BatchResult(sent, refused, broker_unavailable=False)
 
     async def run(self, poll_seconds: float = 1, longest_pause_seconds: float = 30) -> None:
         pause = poll_seconds

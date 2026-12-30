@@ -16,7 +16,23 @@ class UnsentEventRepository(UnsentEventRepositoryInterface):
         self.connection = connection
 
     async def claim(self, limit: int) -> list[StoredEvent]:
-        raise NotImplementedError
+        rows = await self.connection.fetch(
+            """
+            SELECT events.id, events.tenant_id, events.event_type, events.payload
+            FROM outbox_events AS events
+            INNER JOIN (
+                SELECT id, row_number() OVER (PARTITION BY tenant_id ORDER BY id) AS row_number
+                FROM outbox_events
+                WHERE published_at IS NULL AND failed_at IS NULL
+            ) AS numbered_events ON numbered_events.id = events.id
+            WHERE published_at IS NULL AND failed_at IS NULL
+            ORDER BY row_number, events.id
+            LIMIT $1
+            FOR UPDATE OF events SKIP LOCKED
+            """,
+            limit,
+        )
+        return [StoredEvent(**row) for row in rows]
 
     async def mark_published(self, event_ids: Sequence[int]) -> None:
         await self.connection.execute(
