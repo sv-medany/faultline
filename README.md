@@ -64,9 +64,9 @@ Every request needs a key: `Authorization: Bearer flt_...`. Only `/health` and t
 
 ## Architecture
 
-![Faultline architecture](docs/architecture.png)
+![Every program and store, and how they talk](docs/diagrams/c2-containers.png)
 
-This is the target design.
+Orange works today, purple is planned. [docs/architecture.md](docs/architecture.md) explains the whole system in diagrams: the context, the inside of each program, what happens step by step, and the data.
 
 **Loading a document**
 1. The API stores the file, then saves the document and an outbox event in one database transaction.
@@ -119,7 +119,7 @@ Faultline runs locally, but nothing in the code depends on that. The app reads e
 
 | Local | In the cloud | What changes |
 |---|---|---|
-| PostgreSQL container | A managed PostgreSQL, such as RDS or Cloud SQL | Two database URLs. Create the `faultline_app` role once, as `docker/postgres/01-app-role.sh` does. |
+| PostgreSQL container | A managed PostgreSQL, such as RDS or Cloud SQL | The database URLs. Create the three logins once, as the scripts in `docker/postgres` do. |
 | RabbitMQ container | A managed RabbitMQ, such as Amazon MQ | `RABBITMQ_URL` |
 | RabbitMQ | Another broker | One new class that implements `EventPublisher`, connected in `relay.py` |
 | Access keys | A login service, such as Cognito or Entra ID | One new class that implements `Authenticator`, connected in `main.py` |
