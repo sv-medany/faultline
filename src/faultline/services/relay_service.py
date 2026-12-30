@@ -15,16 +15,18 @@ class RelayService:
         publisher: EventPublisher,
         batch_size: int = 50,
         max_attempts: int = 5,
+        max_in_progress: int = 20,
     ) -> None:
         self.transactions = transactions
         self.publisher = publisher
         self.batch_size = batch_size
         self.max_attempts = max_attempts
+        self.max_in_progress = max_in_progress
 
     async def publish_batch(self) -> BatchResult:
         """Send one fair batch, and record what happened to each event."""
         async with self.transactions.start() as repo:
-            events = await repo.claim(self.batch_size)
+            events = await repo.claim(self.batch_size, self.max_in_progress)
             if not events:
                 return BatchResult(sent=0, refused=0, broker_unavailable=False)
             sent = 0

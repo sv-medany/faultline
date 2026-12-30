@@ -47,7 +47,11 @@ class MemberTable(Base):
 
 class DocumentTable(Base):
     __tablename__ = "documents"
-    __table_args__ = (Index("ix_documents_tenant_id_created_at", "tenant_id", "created_at"),)
+    __table_args__ = (
+        Index("ix_documents_tenant_id_created_at", "tenant_id", "created_at"),
+        # Counted every second, by the view uploads_in_progress.
+        Index("ix_documents_pending", "tenant_id", postgresql_where=text("status = 'pending'")),
+    )
 
     id: Mapped[UUID] = mapped_column(primary_key=True)
     tenant_id: Mapped[UUID] = mapped_column(ForeignKey("tenants.id"))
@@ -68,6 +72,11 @@ class OutboxEventTable(Base):
             "tenant_id",
             "id",
             postgresql_where=text("published_at IS NULL AND failed_at IS NULL"),
+        ),
+        Index(
+            "ix_outbox_events_unpublished_uploads",
+            "tenant_id",
+            postgresql_where=text("published_at IS NULL AND event_type = 'document.uploaded'"),
         ),
     )
 

@@ -150,7 +150,7 @@ Every variable in the table starts with `FAULTLINE_`. Each new part of the syste
 | A message is delivered twice | Consumers that can safely repeat work, and deterministic chunk IDs |
 | A worker dies halfway through a job | Acknowledge only after the work is saved |
 | A document can never be processed | Limited retries, then a dead-letter queue |
-| One tenant uploads 10,000 files | The relay takes turns, so small tenants do not wait |
+| One tenant uploads 10,000 files | The relay takes turns, and each tenant has only 20 documents in progress |
 | Four workers share one rate limit | The limit lives in Redis, not in each process |
 | A user asks about another company's data | Tenant filter in every store |
 

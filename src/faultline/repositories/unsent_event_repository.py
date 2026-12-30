@@ -15,7 +15,7 @@ class UnsentEventRepository(UnsentEventRepositoryInterface):
     def __init__(self, connection: Connection) -> None:
         self.connection = connection
 
-    async def claim(self, limit: int) -> list[StoredEvent]:
+    async def claim(self, limit: int, max_in_progress: int) -> list[StoredEvent]:
         rows = await self.connection.fetch(
             """
             SELECT events.id, events.tenant_id, events.event_type, events.payload
