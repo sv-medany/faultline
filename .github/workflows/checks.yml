@@ -20,6 +20,7 @@ jobs:
       - run: uv run pyright
       - run: docker compose up --detach --wait postgres
       - run: uv run alembic upgrade head
+      - run: uv run alembic check
       - run: uv run alembic downgrade base
       - run: uv run alembic upgrade head
       - run: uv run pytest
