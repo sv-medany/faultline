@@ -1,6 +1,6 @@
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
-from typing import Any, ClassVar
+from typing import Any, ClassVar, Self
 from uuid import UUID
 
 
@@ -27,6 +27,29 @@ class DocumentUploaded(DomainEvent):
             "document_id": str(self.document_id),
             "tenant_id": str(self.tenant_id),
             "object_key": self.object_key,
+        }
+
+    @classmethod
+    def from_payload(cls, payload: dict[str, Any]) -> Self:
+        return cls(
+            tenant_id=UUID(payload["tenant_id"]),
+            document_id=UUID(payload["document_id"]),
+            object_key=payload["object_key"],
+        )
+
+
+@dataclass(frozen=True)
+class DocumentExtracted(DomainEvent):
+    event_type: ClassVar[str] = "document.extracted"
+
+    document_id: UUID
+    text_key: str
+
+    def payload(self) -> dict[str, str]:
+        return {
+            "document_id": str(self.document_id),
+            "tenant_id": str(self.tenant_id),
+            "text_key": self.text_key,
         }
 
 

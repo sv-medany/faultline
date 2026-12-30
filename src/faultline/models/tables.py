@@ -55,6 +55,7 @@ class DocumentTable(Base):
     content_type: Mapped[str]
     object_key: Mapped[str] = mapped_column(unique=True)
     status: Mapped[str] = mapped_column(server_default="pending")
+    failure_reason: Mapped[str | None]
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

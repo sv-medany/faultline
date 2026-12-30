@@ -27,6 +27,11 @@ class FileTooBig(RequestRefused):
         super().__init__(f"The file is bigger than {max_bytes} bytes")
 
 
+class DocumentNotFound(RequestRefused):
+    def __init__(self) -> None:
+        super().__init__("No such document")
+
+
 class TenantNotFound(RequestRefused):
     def __init__(self) -> None:
         super().__init__("No such company")

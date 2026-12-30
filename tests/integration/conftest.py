@@ -34,7 +34,12 @@ def test_database():
     settings = Settings()
     asyncio.run(recreate_database(settings.owner_database_url))
     with pytest.MonkeyPatch.context() as patch:
-        for name in ("database_url", "owner_database_url", "relay_database_url"):
+        for name in (
+            "database_url",
+            "owner_database_url",
+            "relay_database_url",
+            "worker_database_url",
+        ):
             url = urlsplit(getattr(settings, name))._replace(path=f"/{TEST_DATABASE}")
             patch.setenv(f"FAULTLINE_{name.upper()}", url.geturl())
         command.upgrade(Config("alembic.ini"), "head")

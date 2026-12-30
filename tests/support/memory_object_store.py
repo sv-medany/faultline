@@ -12,3 +12,8 @@ class MemoryObjectStore(ObjectStore):
         if self.broken:
             raise ConnectionError("The object store is down")
         self.files[key] = content
+
+    async def get(self, key: str) -> bytes:
+        if self.broken:
+            raise ConnectionError("The object store is down")
+        return self.files[key]

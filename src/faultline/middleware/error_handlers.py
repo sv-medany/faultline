@@ -2,6 +2,7 @@ from fastapi import FastAPI, Request, status
 from fastapi.responses import JSONResponse
 
 from faultline.models.errors import (
+    DocumentNotFound,
     EmptyFile,
     FileTooBig,
     MemberAlreadyExists,
@@ -13,6 +14,7 @@ from faultline.models.errors import (
 STATUS_CODES: dict[type[RequestRefused], int] = {
     NotAllowed: status.HTTP_403_FORBIDDEN,
     MemberNotFound: status.HTTP_404_NOT_FOUND,
+    DocumentNotFound: status.HTTP_404_NOT_FOUND,
     MemberAlreadyExists: status.HTTP_409_CONFLICT,
     EmptyFile: status.HTTP_422_UNPROCESSABLE_CONTENT,
     FileTooBig: status.HTTP_413_CONTENT_TOO_LARGE,
